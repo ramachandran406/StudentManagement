@@ -1,181 +1,188 @@
 
-import { useState, useEffect } from "react";
+import { useMemo, useState } from "react";
+
+const PAGE_SIZE = 5;
 
 function StudentList({ students, onEdit, onDelete }) {
 
-    const [search, setSearch] = useState("");
-    const [department, setDepartment] = useState("");
-    const [currentPage, setCurrentPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [department, setDepartment] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
 
-    const pageSize = 5;
+  const filteredStudents = useMemo(() => {
+    return students.filter((student) => {
+      const searchText = search.toLowerCase();
 
-    // Get unique departments
-    const departments = [
-        ...new Set(students.map(s => s.department).filter(Boolean))
-    ];
+      const matchesSearch =
+        String(student.id).includes(searchText) ||
+        (student.name || "").toLowerCase().includes(searchText) ||
+        (student.email || "").toLowerCase().includes(searchText);
 
-    // Search and department filtering
-    const filteredStudents = students.filter(student => {
+      const matchesDepartment =
+        !department || student.department === department;
 
-        const searchMatch =
-            student.name.toLowerCase().includes(search.toLowerCase()) ||
-            student.email.toLowerCase().includes(search.toLowerCase());
-
-        const departmentMatch =
-            department === "" || student.department === department;
-
-        return searchMatch && departmentMatch;
+      return matchesSearch && matchesDepartment;
     });
+  }, [students, search, department]);
 
-    // Pagination calculation
-    const totalPages = Math.ceil(filteredStudents.length / pageSize);
+  const departments = [
+    ...new Set(students.map(s => s.department).filter(Boolean))
+  ];
 
-    const startIndex = (currentPage - 1) * pageSize;
+  const totalPages = Math.max(1, Math.ceil(filteredStudents.length / PAGE_SIZE));
+  const page = Math.min(currentPage, totalPages);
+  const visibleStudents = filteredStudents.slice(
+    (page - 1) * PAGE_SIZE,
+    page * PAGE_SIZE
+  );
+  const firstVisibleStudent = filteredStudents.length === 0
+    ? 0
+    : (page - 1) * PAGE_SIZE + 1;
+  const lastVisibleStudent = Math.min(page * PAGE_SIZE, filteredStudents.length);
 
-    const paginatedStudents = filteredStudents.slice(
-        startIndex,
-        startIndex + pageSize
-    );
+  const exportCSV = () => {
+    const header = ["ID", "Name", "Email", "Department"];
 
-    // Reset page when search or department changes
-    useEffect(() => {
-        setCurrentPage(1);
-    }, [search, department]);
+    const rows = filteredStudents.map(s => [
+      s.id, s.name, s.email, s.department
+    ]);
 
-    // Handle deletion when current page becomes invalid
-    useEffect(() => {
-        if (currentPage > totalPages && currentPage > 1) {
-            setCurrentPage(totalPages);
-        }
-    }, [currentPage, totalPages]);
+    const csv = [header, ...rows]
+      .map(row => row.map(value =>
+        `"${String(value ?? "").replace(/"/g, '""')}"`
+      ).join(","))
+      .join("\n");
 
-    return (
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
 
-        <div className="list-container">
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "students.csv";
+    link.click();
 
-            <h2>Student List</h2>
+    URL.revokeObjectURL(url);
+  };
 
-            {/* Total Student Count */}
-            <div className="student-count">
-                Total Students: <strong>{students.length}</strong>
-                <span> | Filtered Students: {filteredStudents.length}</span>
-            </div>
+  return (
+    <div className="student-section">
 
-            {/* Search and Department Filter */}
-            <div className="filter-container">
+      {/* Search and Filters */}
+      <div className="toolbar">
 
-                <input
-                    type="text"
-                    placeholder="Search by name or email..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                />
+        <input
+          type="text"
+          placeholder="Search students by name, ID, email..."
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setCurrentPage(1);
+          }}
+          className="search-input"
+        />
 
-                <select
-                    value={department}
-                    onChange={(e) => setDepartment(e.target.value)}
-                >
-                    <option value="">All Departments</option>
+        <select
+          value={department}
+          onChange={(e) => {
+            setDepartment(e.target.value);
+            setCurrentPage(1);
+          }}
+          className="filter-select"
+        >
+          <option value="">All Departments</option>
+          {departments.map(dep => (
+            <option key={dep} value={dep}>{dep}</option>
+          ))}
+        </select>
 
-                    {departments.map((dept) => (
-                        <option key={dept} value={dept}>
-                            {dept}
-                        </option>
-                    ))}
+        <button className="export-button" onClick={exportCSV}>
+          ↓ Export
+        </button>
+      </div>
 
-                </select>
+      {/* Student Table */}
+      <div className="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Student ID</th>
+              <th>Student Name</th>
+              <th>Email</th>
+              <th>Department</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
 
-            </div>
+          <tbody>
+            {visibleStudents.length > 0 ? (
+              visibleStudents.map(student => (
+                <tr key={student.id}>
+                  <td>{student.id}</td>
+                  <td>{student.name}</td>
+                  <td>{student.email}</td>
+                  <td>
+                    <span className="department-badge">
+                      {student.department}
+                    </span>
+                  </td>
+                  <td>
+                    <button
+                      className="edit-button"
+                      onClick={() => onEdit(student)}
+                    >
+                      Edit
+                    </button>
 
-            {/* Student Table */}
-            <table>
+                    <button
+                      className="delete-button"
+                      onClick={() => onDelete(student.id)}
+                    >
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan="5" className="empty-message">
+                  No students found.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
 
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Name</th>
-                        <th>Email</th>
-                        <th>Department</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
+      <div className="table-footer">
+        <span>
+          Showing {firstVisibleStudent}–{lastVisibleStudent} of {filteredStudents.length} students
+        </span>
 
-                <tbody>
+        <nav className="pagination" aria-label="Student table pages">
+          <button
+            type="button"
+            className="pagination-button"
+            onClick={() => setCurrentPage(page - 1)}
+            disabled={page === 1}
+          >
+            Previous
+          </button>
+          <span>Page {page} of {totalPages}</span>
+          <button
+            type="button"
+            className="pagination-button"
+            onClick={() => setCurrentPage(page + 1)}
+            disabled={page === totalPages}
+          >
+            Next
+          </button>
+        </nav>
 
-                    {paginatedStudents.length === 0 ? (
+        <span>{students.length} total students</span>
+      </div>
 
-                        <tr>
-                            <td colSpan="5">
-                                No students found
-                            </td>
-                        </tr>
-
-                    ) : (
-
-                        paginatedStudents.map((student) => (
-
-                            <tr key={student.id}>
-
-                                <td>{student.id}</td>
-
-                                <td>{student.name}</td>
-
-                                <td>{student.email}</td>
-
-                                <td>{student.department}</td>
-
-                                <td>
-
-                                    <button
-                                        onClick={() => onEdit(student)}
-                                    >
-                                        Edit
-                                    </button>
-
-                                    <button
-                                        className="delete-btn"
-                                        onClick={() => onDelete(student.id)}
-                                    >
-                                        Delete
-                                    </button>
-
-                                </td>
-
-                            </tr>
-
-                        ))
-
-                    )}
-
-                </tbody>
-
-            </table>
-
-            {/* Pagination */}
-            <div className="pagination">
-
-                <button
-                    disabled={currentPage === 1}
-                    onClick={() => setCurrentPage(currentPage - 1)}
-                >
-                    Previous
-                </button>
-
-                <span>
-                    Page {totalPages === 0 ? 0 : currentPage} of {totalPages}
-                </span>
-
-                <button
-                    disabled={currentPage === totalPages || totalPages === 0}
-                    onClick={() => setCurrentPage(currentPage + 1)}
-                >
-                    Next
-                </button>
-
-            </div>
-
-        </div>
-    );
+    </div>
+  );
 }
 
 export default StudentList;

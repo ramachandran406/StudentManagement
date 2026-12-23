@@ -91,15 +91,16 @@ function StudentForm({ onSave, selectedStudent, onCancel }) {
     return (
 
         <div className="form-container">
+            <div className="form-heading">
+                <h2>{selectedStudent ? "Edit Student" : "Add Student"}</h2>
+                <p>Enter the student's details below.</p>
+            </div>
 
-            <h2>
-                {selectedStudent ? "Edit Student" : "Add Student"}
-            </h2>
-
-            <form onSubmit={handleSubmit}>
-
+            <form className="student-form" onSubmit={handleSubmit}>
                 <div className="form-group">
+                    <label htmlFor="student-name">Student name</label>
                     <input
+                        id="student-name"
                         type="text"
                         name="name"
                         placeholder="Student Name"
@@ -115,7 +116,9 @@ function StudentForm({ onSave, selectedStudent, onCancel }) {
                 </div>
 
                 <div className="form-group">
+                    <label htmlFor="student-email">Email address</label>
                     <input
+                        id="student-email"
                         type="email"
                         name="email"
                         placeholder="Email"
@@ -131,8 +134,9 @@ function StudentForm({ onSave, selectedStudent, onCancel }) {
                 </div>
 
                 <div className="form-group">
-
+                    <label htmlFor="student-department">Department</label>
                     <select
+                        id="student-department"
                         name="department"
                         value={student.department}
                         onChange={handleChange}
@@ -153,22 +157,19 @@ function StudentForm({ onSave, selectedStudent, onCancel }) {
 
                 </div>
 
-                <button type="submit">
-                    {selectedStudent ? "Update Student" : "Add Student"}
-                </button>
-
-                {selectedStudent && (
+                <div className="form-actions">
+                    <button className="submit-button" type="submit">
+                        {selectedStudent ? "Update Student" : "Add Student"}
+                    </button>
                     <button
                         type="button"
-                        className="cancel-btn"
+                        className="cancel-button"
                         onClick={onCancel}
                     >
                         Cancel
                     </button>
-                )}
-
+                </div>
             </form>
-
         </div>
     );
 }

@@ -1,141 +1,120 @@
 
-import { useState, useEffect } from "react";
-
+import { useEffect, useState } from "react";
 import StudentForm from "./components/StudentForm";
 import StudentList from "./components/StudentList";
-
 import {
-    getStudents,
-    addStudent,
-    updateStudent,
-    deleteStudent
+  getStudents,
+  addStudent,
+  updateStudent,
+  deleteStudent
 } from "./services/studentService";
-
 import "./App.css";
 
 function App() {
+  const [students, setStudents] = useState([]);
+  const [selectedStudent, setSelectedStudent] = useState(null);
+  const [showForm, setShowForm] = useState(false);
 
-    const [students, setStudents] = useState([]);
-    const [selectedStudent, setSelectedStudent] = useState(null);
-    const [error, setError] = useState("");
-    const [message, setMessage] = useState("");
+  const loadStudents = async () => {
+    const students = await getStudents();
+    setStudents(students);
+  };
 
-    const loadStudents = async () => {
+  useEffect(() => {
+    loadStudents();
+  }, []);
 
-        try {
-            const data = await getStudents();
-            setStudents(data);
-            setError("");
-        }
-        catch (err) {
-            setError("Unable to load students. Check API connection.");
-            console.error(err);
-        }
-    };
+  const handleSave = async (student) => {
+    try {
+      if (selectedStudent) {
+        await updateStudent(selectedStudent.id, student);
+      } else {
+        await addStudent(student);
+      }
 
-    useEffect(() => {
-        loadStudents();
-    }, []);
+      setShowForm(false);
+      setSelectedStudent(null);
+      await loadStudents();
+      return true;
+    } catch {
+      return false;
+    }
+  };
 
-    // Add or Update
-    const handleSave = async (student) => {
+  const handleEdit = (student) => {
+    setSelectedStudent(student);
+    setShowForm(true);
+  };
 
-        try {
+  const handleDelete = async (id) => {
+    if (window.confirm("Are you sure you want to delete?")) {
+      await deleteStudent(id);
+      await loadStudents();
+    }
+  };
 
-            setError("");
-            setMessage("");
+  return (
+    <div className="dashboard">
 
-            if (selectedStudent) {
+      {/* Sidebar */}
+      <aside className="sidebar">
+        <h3>🎓 EduManage</h3>
 
-                await updateStudent(selectedStudent.id, student);
+        <nav>
+          <div className="nav-item active">👥 Students</div>
+          <div className="nav-item">📊 Analytics</div>
+          <div className="nav-item">⚙ Settings</div>
+        </nav>
+      </aside>
 
-                setMessage("Student updated successfully");
+      {/* Main Content */}
+      <main className="main-content">
 
-            } else {
+        <header className="top-header">
+          <h3>Student Management Dashboard</h3>
+          <span>👤 Admin</span>
+        </header>
 
-                await addStudent(student);
+        <section className="content">
 
-                setMessage("Student added successfully");
-            }
+          <div className="page-heading">
+            <div>
+              <h2>Students</h2>
+              <p>Manage your student records and information</p>
+            </div>
 
-            setSelectedStudent(null);
+            <button
+              className="add-button"
+              onClick={() => {
+                setSelectedStudent(null);
+                setShowForm(true);
+              }}
+            >
+              + Add Student
+            </button>
+          </div>
 
-            await loadStudents();
-
-            return true;
-
-        }
-        catch (err) {
-
-            setError("Unable to save student. Please try again.");
-            console.error(err);
-
-            return false;
-        }
-    };
-
-    // Edit
-    const handleEdit = (student) => {
-
-        setSelectedStudent(student);
-        setMessage("");
-        setError("");
-    };
-
-    // Delete
-    const handleDelete = async (id) => {
-
-        try {
-
-            setError("");
-            setMessage("");
-
-            await deleteStudent(id);
-
-            setMessage("Student deleted successfully");
-
-            await loadStudents();
-
-        }
-        catch (err) {
-
-            setError("Unable to delete student.");
-            console.error(err);
-        }
-    };
-
-    const handleCancel = () => {
-        setSelectedStudent(null);
-    };
-
-    return (
-
-        <div className="container">
-
-            <h1>Student Details</h1>
-
-            {message && (
-                <p className="success-message">{message}</p>
-            )}
-
-            {error && (
-                <p className="error">{error}</p>
-            )}
-
+          {showForm && (
             <StudentForm
-                onSave={handleSave}
-                selectedStudent={selectedStudent}
-                onCancel={handleCancel}
+              selectedStudent={selectedStudent}
+              onSave={handleSave}
+              onCancel={() => {
+                setShowForm(false);
+                setSelectedStudent(null);
+              }}
             />
+          )}
 
-            <StudentList
-                students={students}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-            />
+          <StudentList
+            students={students}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+          />
 
-        </div>
-    );
+        </section>
+      </main>
+    </div>
+  );
 }
 
 export default App;
