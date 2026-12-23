@@ -10,6 +10,7 @@ function StudentForm({ onSave, selectedStudent, onCancel }) {
     });
 
     const [errors, setErrors] = useState({});
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
 
@@ -75,16 +76,21 @@ function StudentForm({ onSave, selectedStudent, onCancel }) {
         return;
     }
 
-    const success = await onSave(student);
+    setIsSubmitting(true);
+    try {
+        const success = await onSave(student);
 
-    if (success) {
-        setStudent({
-            name: "",
-            email: "",
-            department: ""
-        });
+        if (success) {
+            setStudent({
+                name: "",
+                email: "",
+                department: ""
+            });
 
-        setErrors({});
+            setErrors({});
+        }
+    } finally {
+        setIsSubmitting(false);
     }
 };
 
@@ -106,6 +112,7 @@ function StudentForm({ onSave, selectedStudent, onCancel }) {
                         placeholder="Student Name"
                         value={student.name}
                         onChange={handleChange}
+                        disabled={isSubmitting}
                     />
 
                     {errors.name && (
@@ -124,6 +131,7 @@ function StudentForm({ onSave, selectedStudent, onCancel }) {
                         placeholder="Email"
                         value={student.email}
                         onChange={handleChange}
+                        disabled={isSubmitting}
                     />
 
                     {errors.email && (
@@ -140,6 +148,7 @@ function StudentForm({ onSave, selectedStudent, onCancel }) {
                         name="department"
                         value={student.department}
                         onChange={handleChange}
+                        disabled={isSubmitting}
                     >
                         <option value="">Select Department</option>
                         <option value="Computer Science">Computer Science</option>
@@ -158,13 +167,14 @@ function StudentForm({ onSave, selectedStudent, onCancel }) {
                 </div>
 
                 <div className="form-actions">
-                    <button className="submit-button" type="submit">
-                        {selectedStudent ? "Update Student" : "Add Student"}
+                    <button className="submit-button" type="submit" disabled={isSubmitting}>
+                        {isSubmitting ? "Processing..." : selectedStudent ? "Update Student" : "Add Student"}
                     </button>
                     <button
                         type="button"
                         className="cancel-button"
                         onClick={onCancel}
+                        disabled={isSubmitting}
                     >
                         Cancel
                     </button>

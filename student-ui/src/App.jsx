@@ -14,10 +14,22 @@ function App() {
   const [students, setStudents] = useState([]);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [showForm, setShowForm] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
   const loadStudents = async () => {
-    const students = await getStudents();
-    setStudents(students);
+    setIsLoading(true);
+    setErrorMessage("");
+    try {
+      const students = await getStudents();
+      setStudents(students);
+    } catch (error) {
+      setErrorMessage("Failed to load students. Please check your connection and try again.");
+      console.error("Load error:", error);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -25,18 +37,27 @@ function App() {
   }, []);
 
   const handleSave = async (student) => {
+    setErrorMessage("");
+    setSuccessMessage("");
     try {
       if (selectedStudent) {
         await updateStudent(selectedStudent.id, student);
+        setSuccessMessage("Student updated successfully!");
       } else {
         await addStudent(student);
+        setSuccessMessage("Student added successfully!");
       }
 
       setShowForm(false);
       setSelectedStudent(null);
       await loadStudents();
+
+      setTimeout(() => setSuccessMessage(""), 3000);
       return true;
-    } catch {
+    } catch (error) {
+      const message = error.response?.data?.message || error.message || "An error occurred while saving the student.";
+      setErrorMessage(message);
+      console.error("Save error:", error);
       return false;
     }
   };
@@ -44,12 +65,23 @@ function App() {
   const handleEdit = (student) => {
     setSelectedStudent(student);
     setShowForm(true);
+    setErrorMessage("");
   };
 
   const handleDelete = async (id) => {
-    if (window.confirm("Are you sure you want to delete?")) {
-      await deleteStudent(id);
-      await loadStudents();
+    if (window.confirm("Are you sure you want to delete this student?")) {
+      setErrorMessage("");
+      setSuccessMessage("");
+      try {
+        await deleteStudent(id);
+        setSuccessMessage("Student deleted successfully!");
+        await loadStudents();
+        setTimeout(() => setSuccessMessage(""), 3000);
+      } catch (error) {
+        const message = error.response?.data?.message || error.message || "Failed to delete student.";
+        setErrorMessage(message);
+        console.error("Delete error:", error);
+      }
     }
   };
 
@@ -77,6 +109,20 @@ function App() {
 
         <section className="content">
 
+          {errorMessage && (
+            <div className="alert alert-error">
+              <span>❌ {errorMessage}</span>
+              <button className="alert-close" onClick={() => setErrorMessage("")}>✕</button>
+            </div>
+          )}
+
+          {successMessage && (
+            <div className="alert alert-success">
+              <span>✅ {successMessage}</span>
+              <button className="alert-close" onClick={() => setSuccessMessage("")}>✕</button>
+            </div>
+          )}
+
           <div className="page-heading">
             <div>
               <h2>Students</h2>
@@ -89,6 +135,7 @@ function App() {
                 setSelectedStudent(null);
                 setShowForm(true);
               }}
+              disabled={isLoading}
             >
               + Add Student
             </button>
@@ -101,15 +148,25 @@ function App() {
               onCancel={() => {
                 setShowForm(false);
                 setSelectedStudent(null);
+                setErrorMessage("");
               }}
             />
           )}
 
-          <StudentList
-            students={students}
-            onEdit={handleEdit}
-            onDelete={handleDelete}
-          />
+          {isLoading && (
+            <div className="loading-container">
+              <div className="spinner"></div>
+              <p>Loading students...</p>
+            </div>
+          )}
+
+          {!isLoading && (
+            <StudentList
+              students={students}
+              onEdit={handleEdit}
+              onDelete={handleDelete}
+            />
+          )}
 
         </section>
       </main>
